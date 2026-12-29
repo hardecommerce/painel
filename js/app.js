@@ -452,13 +452,27 @@ async function main() {
         renderTabs(); render();
       } };
   }
+  let extMounted = null; // módulo externo já montado (não remontar)
   function renderExternal(m, globalName, label) {
+    const existing = $("ext-mount");
+    const mod0 = window[globalName];
+    if (extMounted === globalName && existing && mod0 &&
+        typeof mod0.setData === "function") {
+      try { mod0.setData(panelCtx()); return; } catch (e) { console.error(e); }
+    }
+    if (extMounted && extMounted !== globalName) {
+      const prev = window[extMounted];
+      if (prev && typeof prev.unmount === "function") {
+        try { prev.unmount(); } catch (e) {}
+      }
+      extMounted = null;
+    }
     m.innerHTML = `<div id="ext-mount"></div>`;
     const el = $("ext-mount");
     const mod = window[globalName];
     if (mod && typeof mod.mount === "function") {
-      try { mod.mount(el, panelCtx()); return; }
-      catch (e) { console.error(globalName, e); }
+      try { mod.mount(el, panelCtx()); extMounted = globalName; return; }
+      catch (e) { console.error(globalName, e); extMounted = null; }
     }
     el.innerHTML = `<div class="card empty"><h2>${label}</h2>
       <p class="muted">Carregando esta aba… se ela não abrir, use o painel.</p>
@@ -468,10 +482,19 @@ async function main() {
 
   function render() {
     const m = $("main");
+    m.classList.remove("view-enter"); void m.offsetWidth;
+    m.classList.add("view-enter");
     $("topbar").classList.toggle("hidden", mode === "agencia");
     document.body.classList.toggle("mode-agencia", mode === "agencia");
     if (mode === "agencia") return renderExternal(m, "HardAgencia", "Agência");
     if (activeTab === "agentes") return renderExternal(m, "HardAgentes", "Agentes");
+    if (extMounted) { // sair da Agência/Agentes libera WebGL/RAF
+      const prev = window[extMounted];
+      if (prev && typeof prev.unmount === "function") {
+        try { prev.unmount(); } catch (e) {}
+      }
+      extMounted = null;
+    }
     if (activeTab === "hoje") return renderHoje(m);
     if (activeTab === "pautas") return renderPautas(m);
     if (activeTab === "calendario") return renderCalendario(m);

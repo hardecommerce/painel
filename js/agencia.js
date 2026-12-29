@@ -1885,6 +1885,7 @@
       var breath = Math.sin(t * 1.7 + ph * 2.1);
       person.body.position.y = breath * 0.045;
       person.body.rotation.z = Math.sin(t * 0.85 + ph * 2.1) * 0.012;
+      person.body.rotation.y = Math.sin(t * 0.4 + ph * 1.7) * 0.035;
       person.torso.scale.y = 1 + breath * 0.018;
       person.torso.scale.x = 1 + breath * 0.01;
 
@@ -2050,10 +2051,11 @@
     S.renderer = renderer;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = true;
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.02;
-    S.pixelRatio = Math.min(1.5, window.devicePixelRatio || 1);
+    S.pixelRatio = Math.min(1.25, window.devicePixelRatio || 1);
     renderer.setPixelRatio(S.pixelRatio);
     renderer.domElement.className = 'ha-canvas';
     renderer.domElement.setAttribute('role', 'img');
@@ -2065,15 +2067,15 @@
     S.canvas = renderer.domElement;
 
     var scene = S.scene = new THREE.Scene();
-    scene.background = new THREE.Color('#f3dfc0');
-    scene.fog = new THREE.Fog('#f3dfc0', 42, 70);
+    scene.background = new THREE.Color('#f6e3c8');
+    scene.fog = new THREE.Fog('#f6e3c8', 48, 78);
 
     /* luz quente suave de diorama */
     scene.add(new THREE.HemisphereLight(0xfff2dd, 0xb98a52, 0.58));
     var sun = new THREE.DirectionalLight(0xffdfae, 1.12);
     sun.position.set(9, 15, 12);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.camera.left = -17; sun.shadow.camera.right = 17;
     sun.shadow.camera.top = 15; sun.shadow.camera.bottom = -6;
     sun.shadow.camera.near = 2; sun.shadow.camera.far = 45;
@@ -2321,6 +2323,13 @@
       : 6200;
     scheduleConversation(delay);
 
+    /* watchdog: se a cena não abrir em 7s, fallback legível
+       com botão de tentar de novo — nunca tela morta */
+    S.watchdog = setTimeout(function () {
+      if (state !== S || S.destroyed || S.sceneReady || S.fallback) return;
+      if (S.loading) { S.loading.remove(); S.loading = null; }
+      buildFallback(S, 'A cena 3D demorou para abrir neste navegador.');
+    }, 7000);
     /* cena 3D: Three.js vendorizado sob demanda */
     loadThree().then(function (THREE) {
       if (state !== S || S.destroyed) return;
@@ -2328,8 +2337,17 @@
       var ok = false;
       try { ok = initScene(S); } catch (e) { ok = false; }
       if (S.loading) { S.loading.remove(); S.loading = null; }
+      clearTimeout(S.watchdog);
       if (!ok) { buildFallback(S); return; }
       S.sceneReady = true;
+      on(S.canvas, 'webglcontextlost', function (ev) {
+        ev.preventDefault();
+        cancelAnimationFrame(S.raf);
+    clearTimeout(S.watchdog);
+        S.sceneReady = false;
+        if (S.canvas) S.canvas.remove();
+        buildFallback(S, 'O navegador perdeu o contexto 3D.');
+      });
       S.catNext = performance.now() / 1000 + 16 + Math.random() * 9;
       S.catSwitchAt = performance.now() / 1000 - 2;
       on(S.canvas, 'pointerdown', onCanvasTap);
@@ -2338,13 +2356,15 @@
       S.raf = requestAnimationFrame(frame);
     }).catch(function () {
       if (state !== S || S.destroyed) return;
+      clearTimeout(S.watchdog);
       if (S.loading) { S.loading.remove(); S.loading = null; }
       buildFallback(S);
     });
     return api;
   }
 
-  function buildFallback(S) {
+  function buildFallback(S, reason) {
+    if (S.fallback) return;
     /* sem WebGL: cena estática equivalente + selo declarado */
     S.fallback = true;
     var fb = el('div', 'ha-fallback');
@@ -2357,7 +2377,10 @@
     fb.innerHTML =
       '<span class="ha-static-seal">Cena estática neste navegador</span>' +
       '<h2>Agência Hard</h2>' +
-      '<p>Este navegador não abriu a cena 3D; a equipe continua aqui.</p>' +
+      '<p>' + escHtml(reason || 'Este navegador não abriu a cena 3D;') +
+      ' a equipe continua aqui.</p>' +
+      '<p><button type="button" class="ha-retry">Tentar abrir a cena de novo</button> ' +
+      '<button type="button" class="ha-retry ha-go-panel">Ir para o painel</button></p>' +
       '<div class="ha-team">' + team + '</div>' +
       '<p class="ha-status"></p>' +
       '<div class="ha-fallback-cat" role="button" tabindex="0" ' +
@@ -2374,6 +2397,14 @@
       if (ev.key === 'Enter' || ev.key === ' ') {
         ev.preventDefault(); tap();
       }
+    });
+    var retryBtn = fb.querySelector('.ha-retry');
+    if (retryBtn) retryBtn.addEventListener('click', function () {
+      mount(S.root, S.ctx);
+    });
+    var goBtn = fb.querySelector('.ha-go-panel');
+    if (goBtn) goBtn.addEventListener('click', function () {
+      navigate('hoje');
     });
     S.catTimer = setInterval(function () {
       S.catState = S.catState === 'sleep' ? 'sit' : 'sleep';
@@ -2430,18 +2461,32 @@
     /* pixelRatio <=1,5, cai p/ 1,25 e 1 se o FPS não sustentar */
     if (dt > 0) {
       S.fpsEma = S.fpsEma * 0.95 + (1 / Math.max(dt, 0.001)) * 0.05;
-      if (S.fpsEma < 42 && S.qualityStep < 2 &&
+      if (S.fpsEma < 42 && S.qualityStep < 2 && now > 6000 &&
           now - (S.qualityAt || 0) > 4000) {
         S.qualityStep++;
         S.qualityAt = now;
-        S.pixelRatio = [1.5, 1.25, 1][S.qualityStep];
+        S.pixelRatio = [1.25, 1, 0.85][S.qualityStep];
+        if (S.qualityStep >= 2 && S.renderer.shadowMap) {
+          S.renderer.shadowMap.enabled = false;
+          S.scene.traverse(function (o) {
+            if (o.material) o.material.needsUpdate = true;
+          });
+        }
         S.renderer.setPixelRatio(
           Math.min(S.pixelRatio, window.devicePixelRatio || 1));
         resizeScene(S);
       }
     }
-    animateScene(S, now / 1000, dt);
-    S.renderer.render(S.scene, S.camera);
+    try {
+      animateScene(S, now / 1000, dt);
+      S.renderer.render(S.scene, S.camera);
+    } catch (e) {
+      cancelAnimationFrame(S.raf);
+      S.sceneReady = false;
+      if (S.canvas) S.canvas.remove();
+      buildFallback(S, 'A cena 3D travou neste navegador.');
+      return;
+    }
     positionBubble();
   }
 

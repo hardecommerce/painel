@@ -393,3 +393,43 @@ textarea.input{font-family:inherit;resize:vertical}
 .hard-reading{border-left:4px solid var(--red);background:rgba(218,12,24,.08);
   border-radius:12px;padding:10px 14px;margin-top:10px}
 .hard-reading p{margin:4px 0 0}
+
+/* ===== v3.2 efeitos: botões, transições, microinterações ===== */
+.btn,.tab,.pill-link,.netpick-btn{transition:transform .18s ease,box-shadow .18s ease,background .18s ease,color .18s ease,border-color .18s ease,filter .18s ease}
+.btn:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.06),0 0 18px rgba(218,12,24,.18)}
+.btn:active{transform:translateY(0) scale(.97);box-shadow:0 3px 8px rgba(0,0,0,.4)}
+.btn.primary:hover{box-shadow:0 10px 26px rgba(218,12,24,.45),0 0 22px rgba(218,12,24,.35)}
+.btn:focus-visible,.tab:focus-visible,.input:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.tab{position:relative}
+.tab:hover{transform:translateY(-1px)}
+.tab.active{box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 6px 16px rgba(0,0,0,.4)}
+.tab.active::after{content:"";position:absolute;left:14px;right:14px;bottom:4px;height:2px;border-radius:2px;background:var(--red);box-shadow:0 0 10px rgba(218,12,24,.8);animation:tab-underline .3s ease}
+@keyframes tab-underline{from{transform:scaleX(.3);opacity:0}to{transform:scaleX(1);opacity:1}}
+main.view-enter{animation:view-enter .38s cubic-bezier(.22,.9,.3,1)}
+@keyframes view-enter{from{opacity:0;transform:translateY(10px) scale(.998)}to{opacity:1;transform:none}}
+.card,.pauta,.score,.calcell,.column{transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+.card:hover,.score:hover{transform:translateY(-2px);box-shadow:0 22px 48px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.05)}
+.pauta:hover{transform:translateY(-2px) scale(1.012);box-shadow:0 16px 36px rgba(0,0,0,.5)}
+main.view-enter .card,main.view-enter .pauta,main.view-enter .score{animation:card-in .45s cubic-bezier(.22,.9,.3,1) backwards}
+main.view-enter .card:nth-child(2),main.view-enter .pauta:nth-child(2){animation-delay:.04s}
+main.view-enter .card:nth-child(3),main.view-enter .pauta:nth-child(3){animation-delay:.08s}
+main.view-enter .card:nth-child(4),main.view-enter .pauta:nth-child(4){animation-delay:.12s}
+main.view-enter .card:nth-child(n+5),main.view-enter .pauta:nth-child(n+5){animation-delay:.16s}
+@keyframes card-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.modal-backdrop{animation:backdrop-in .25s ease}
+@keyframes backdrop-in{from{opacity:0}to{opacity:1}}
+.modal,.modal-editor{animation:modal-pop .32s cubic-bezier(.22,1.2,.36,1)}
+@keyframes modal-pop{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
+.toast{animation:toast-in .35s cubic-bezier(.22,1.1,.36,1);box-shadow:0 16px 40px rgba(0,0,0,.55)}
+@keyframes toast-in{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+.input{transition:border-color .18s ease,box-shadow .18s ease,background .18s ease}
+.input:focus{box-shadow:0 0 0 3px rgba(218,12,24,.25)}
+.logo-img{animation:logo-in .6s ease backwards}
+@keyframes logo-in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.screen .card{animation:card-in .5s cubic-bezier(.22,.9,.3,1) backwards}
+@media(prefers-reduced-motion:reduce){
+  .btn,.tab,.card,.pauta,.score,.calcell,.column,.input{transition:none}
+  main.view-enter,main.view-enter .card,main.view-enter .pauta,main.view-enter .score,
+  .modal,.modal-editor,.modal-backdrop,.toast,.logo-img,.screen .card,.tab.active::after{animation:none}
+  .btn:hover,.tab:hover,.card:hover,.score:hover,.pauta:hover{transform:none}
+}

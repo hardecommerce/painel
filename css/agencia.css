@@ -179,3 +179,30 @@
 }
 /* Movimento continua com prefers-reduced-motion (definição de Hard). */
 @media(prefers-reduced-motion:reduce){.ha-btn:hover{filter:none}}
+
+/* ===== v3.2 efeitos da Agência ===== */
+.ha-root{animation:ha-root-in .5s cubic-bezier(.22,.9,.3,1)}
+@keyframes ha-root-in{from{opacity:0;transform:translateY(12px) scale(.995)}to{opacity:1;transform:none}}
+.ha-stage::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:5;
+  background:radial-gradient(120% 90% at 50% 38%,transparent 62%,rgba(90,55,20,.16) 100%)}
+.ha-btn{transition:transform .18s ease,box-shadow .18s ease,color .18s ease,background .18s ease}
+.ha-btn:hover{transform:translateY(-2px) scale(1.06);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 12px 24px rgba(58,42,24,.35),0 0 16px rgba(218,12,24,.25)}
+.ha-btn:active{transform:scale(.94)}
+.ha-notif{transition:transform .2s ease,box-shadow .2s ease}
+.ha-notif:hover{transform:translateY(-2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 20px 40px rgba(58,42,24,.42)}
+.ha-strip{transition:opacity .35s ease,transform .25s ease,box-shadow .25s ease}
+.ha-strip:hover{transform:translateY(-2px)}
+.ha-retry{font:inherit;font-weight:800;cursor:pointer;border-radius:999px;
+  padding:9px 16px;border:1px solid rgba(138,90,46,.5);color:#8a5a2e;
+  background:linear-gradient(160deg,#fdf6e3,#f0dcba);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 8px 18px rgba(58,42,24,.28);
+  transition:transform .18s ease,box-shadow .18s ease,color .18s ease}
+.ha-retry:hover{transform:translateY(-1px);color:var(--ha-red)}
+.ha-retry:active{transform:scale(.97)}
+.ha-retry:focus-visible{outline:2px solid var(--ha-red);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){
+  .ha-root{animation:none}
+  .ha-btn,.ha-notif,.ha-strip,.ha-retry{transition:none}
+  .ha-btn:hover,.ha-notif:hover,.ha-strip:hover,.ha-retry:hover{transform:none}
+}
