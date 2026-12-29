@@ -1,14 +1,15 @@
-/* Compila a Agência do painel INTERNO para o externo — transplante
-   de código real, sem reconstrução (decisão de Hard em 29/12/2026:
-   "exatamente o que temos aqui lá").
+/* Compila a Agência e a aba Agentes do painel INTERNO para o
+   externo — transplante de código real, sem reconstrução (decisão
+   de Hard em 29/12/2026: "exatamente o que temos aqui lá").
 
    Fonte única: client/src/AgenciaScreen.tsx (+ Agencia3D, agencyChat,
-   agencyAlerts, assets e áudios) do painel interno, via
+   agencyAlerts, assets e áudios) e client/src/AgentesScreen.tsx
+   (crachás com os funcionários corretos) do painel interno, via
    client/src/agenciaExternaEntry.tsx (só o adaptador de dados do
-   Supabase para o formato interno). Saída:
-     js/agencia-interna.js   (React + Three.js + tela, minificado)
-     css/agencia-interna.css (Tailwind da tela + regras da Agência)
-     js/assets-agencia/*     (logo, fundo de reserva, áudios do gato)
+   Supabase para o formato interno e o adaptador do conselho para o
+   motor local js/agentes-motor.js). Saída:
+     js/interno.js   (React + Three.js + telas, minificado)
+     css/interno.css (Tailwind das telas + regras da Agência/Agentes)
 
    Uso:  bun build-agencia.mjs        (nesta pasta)
    Depois: testar local e só publicar com liberação de Hard,
@@ -44,7 +45,7 @@ const result = await Bun.build({
   entrypoints: [entry],
   outdir: join(here, "js"),
   naming: {
-    entry: "agencia-interna.[ext]",
+    entry: "interno.[ext]",
     asset: "assets-agencia/[name]-[hash].[ext]",
   },
   /* URLs dos assets relativos à página (/painel/), não ao script. */
@@ -62,10 +63,10 @@ if (!result.success) {
 }
 
 /* O CSS sai ao lado do JS; a casa dele é css/. */
-const cssOut = join(here, "js/agencia-interna.css");
-if (existsSync(cssOut)) renameSync(cssOut, join(here, "css/agencia-interna.css"));
+const cssOut = join(here, "js/interno.css");
+if (existsSync(cssOut)) renameSync(cssOut, join(here, "css/interno.css"));
 
 for (const out of result.outputs) {
   console.log(out.path.replace(here + "/", ""), `${Math.round(out.size / 1024)} KB`);
 }
-console.log("Agência interna compilada para o externo.");
+console.log("Agência + Agentes internos compilados para o externo.");

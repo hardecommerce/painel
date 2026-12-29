@@ -83,7 +83,7 @@ create table if not exists public.bulletin_editions (
   id           bigint generated always as identity primary key,
   edition_date date not null unique,
   title        text not null,
-  pdf_url      text,                 -- Storage do Supabase ou Drive
+  pdf_path     text,                 -- caminho no bucket PRIVADO 'boletins' (nunca URL pública)
   pages        int,
   summary      text,
   payload      jsonb not null default '{}'::jsonb,
@@ -318,3 +318,28 @@ end $$;
 drop trigger if exists profiles_guard on public.profiles;
 create trigger profiles_guard before update on public.profiles
   for each row execute function public.guard_profile_self_update();
+
+-- ---------- PDFs dos boletins (bucket privado) ----------
+-- Mesmo conteúdo de sql/boletins-pdf-storage.sql (para banco já criado,
+-- rode aquele arquivo). PDF nunca público: só logado autorizado abre,
+-- por URL assinada temporária.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('boletins', 'boletins', false, 26214400, array['application/pdf'])
+on conflict (id) do update
+  set public = false,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists boletins_select on storage.objects;
+create policy boletins_select on storage.objects for select
+  using (bucket_id = 'boletins' and public.is_authorized());
+drop policy if exists boletins_insert on storage.objects;
+create policy boletins_insert on storage.objects for insert
+  with check (bucket_id = 'boletins' and public.is_editor());
+drop policy if exists boletins_update on storage.objects;
+create policy boletins_update on storage.objects for update
+  using (bucket_id = 'boletins' and public.is_editor())
+  with check (bucket_id = 'boletins' and public.is_editor());
+drop policy if exists boletins_delete on storage.objects;
+create policy boletins_delete on storage.objects for delete
+  using (bucket_id = 'boletins' and public.is_admin());

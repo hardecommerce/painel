@@ -69,7 +69,6 @@ async function main() {
   let editions=[], bulletinItems=[], readings=[], stories=[], calendarContents=[];
   let calCursor=new Date(); calCursor.setDate(1);
   let selectedEdition=null;
-  let importReportHtml=""; let importing=false;
   let profiles=[], accessRequests=[];
   let lastUpdate=null;
   let pautasView="fluxo"; // fluxo | descartados
@@ -77,6 +76,7 @@ async function main() {
   let extMounted = null; // módulo externo já montado (não remontar) — declarado antes do render inicial
   let centralFilter = "todas", flowSearch = "", highlightPauta = null;
   let boletimView = "dia"; // dia | itens
+  let pdfSigned = { editionId: null, url: null }; // URL assinada temporária do PDF aberto
 
   const TABS = [
     ["hoje", "Hoje"], ["pautas", "Pautas"], ["agentes", "Agentes"],
@@ -368,10 +368,6 @@ async function main() {
   renderTabs();
   await loadAll();
   render();
-  // Importação automática: admin + banco vazio = traz o estado do painel interno sozinho.
-  if (me.role === "admin" && pautas.length === 0) {
-    importSeed(true); // em segundo plano: continua na Agência, sem trocar de aba
-  }
 
   function updateBell() {
     const n = pautas.filter((p) => p.priority === "urgente" && p.stage !== "postada" && p.stage !== "descartada").length
@@ -436,9 +432,10 @@ async function main() {
   const canEdit = () => me.role === "editor" || me.role === "admin";
 
   // ---------- abas ----------
-  // ctx entregue à Agência transplantada (js/agencia-interna.js,
-  // compilada da tela interna) e a js/agentes.js:
-  // window.HardAgencia.mount(el, ctx) / window.HardAgentes.mount(el, ctx).
+  // ctx entregue à Agência e à aba Agentes transplantadas
+  // (js/interno.js, compilado das telas internas):
+  // window.HardAgencia.mount(el, ctx) / window.HardAgentes.mount(el, ctx)
+  // (ambas transplantadas do interno em js/interno.js).
   // O botão "Painel" da agência navega para Hoje via ctx.onNavigate("hoje").
   function panelCtx() {
     return { pautas, readings, bulletinEditions: editions, bulletinItems,
@@ -555,8 +552,7 @@ async function main() {
     m.innerHTML = `
       <div class="toolbar"><h1 style="margin:0">Hoje</h1>
         <span class="muted">${new Date().toLocaleDateString("pt-BR", { weekday:"long", day:"2-digit", month:"long" })}</span>
-        <span class="spacer"></span>
-        ${me.role === "admin" ? `<button class="btn" id="btn-import">⬇ Atualizar com o painel interno</button>` : ""}</div>
+        <span class="spacer"></span></div>
       ${dec ? `<section class="card hero">
         <div class="hero-k">🎯 Decisão do dia</div>
         <h2 class="hero-title">${esc(dec.title)}</h2>
@@ -578,7 +574,6 @@ async function main() {
           <h2 class="hero-title">Nada agendado para hoje</h2>
           <div class="hero-actions"><button class="btn primary big-inline" id="hero-pautas">Ver a Central</button>
           <button class="btn big-inline" id="hero-week">Ver semana</button></div></section>`}
-      ${me.role === "admin" ? `<div id="import-report">${importReportHtml}</div>` : ""}
       <div class="card" style="margin-top:14px"><h2>${netBadge("instagram")}
         ${cur ? `<span class="muted" style="font-size:13px">${fmtDate(cur.period_start)} – ${fmtDate(cur.period_end)}${cur.partial ? " · parcial" : ""}</span>` : ""}</h2>
         ${cur ? `<div class="scores">
@@ -639,7 +634,6 @@ async function main() {
         </div>
       </div>
       <div id="modal-root"></div>`;
-    const bi = $("btn-import"); if (bi) bi.onclick = () => importSeed(false);
     const hw = $("hero-week"); if (hw) hw.onclick = () => { activeTab = "calendario"; renderTabs(); render(); };
     const hp = $("hero-pautas"); if (hp) hp.onclick = () => { pautasView = "fluxo"; activeTab = "pautas"; renderTabs(); render(); };
     const ho = $("hero-open"); if (ho) ho.onclick = () => openPautaEditor(dec);
@@ -1075,85 +1069,6 @@ async function main() {
     await loadPautas(); render();
   }
 
-  // ---------- importação do seed (admin, idempotente) ----------
-  async function importSeed(auto = false) {
-    if (importing) return; importing = true;
-    const btn = $("btn-import"), rep = $("import-report");
-    if (btn) { btn.disabled = true; btn.textContent = "⏳ Importando…"; }
-    const lines = [];
-    const progress = (msg) => {
-      importReportHtml = `<div class="card" style="margin-bottom:14px;border-color:var(--amber)">
-        <h2>⏳ ${auto ? "Banco vazio detectado — importando o painel interno automaticamente…" : "Importando o painel interno…"}</h2>
-        ${lines.map((l) => `<p>${l}</p>`).join("")}<p class="muted">${esc(msg)}</p></div>`;
-      const r = $("import-report"); if (r) r.innerHTML = importReportHtml;
-    };
-    progress("Baixando os dados…");
-    try {
-      const seedRes = await fetch("sql/seed-dados.json?v=20261229-1356");
-      if (!seedRes.ok) throw new Error("O arquivo de importação não está mais publicado (removido por segurança: continha leituras das redes). Os dados vivos estão no Supabase, atrás do login; nada a importar por aqui.");
-      const seed = await seedRes.json();
-      progress(`Dados recebidos (${seed.pautas.length} pautas). Gravando…`);
-      const existingRefs = async (table) => {
-        const { data, error } = await supabase.from(table).select("payload");
-        if (error) throw new Error(table + ": " + error.message);
-        return new Set((data || []).map((r) => r.payload && r.payload.seed_ref).filter(Boolean));
-      };
-      const insertMissing = async (table, rows, label) => {
-        const have = await existingRefs(table);
-        const fresh = rows.filter((r) => !have.has(r.payload.seed_ref));
-        let inserted = 0;
-        for (let i = 0; i < fresh.length; i += 50) {
-          const chunk = fresh.slice(i, i + 50);
-          const { error } = await supabase.from(table).insert(chunk);
-          if (error) throw new Error(label + ": " + error.message);
-          inserted += chunk.length;
-        }
-        lines.push(`${label}: <strong>${inserted}</strong> novos · ${rows.length - inserted} já existiam`);
-        progress("Gravando o restante…");
-        return inserted;
-      };
-      // pautas: dedupe também por source_ref
-      const { data: haveP } = await supabase.from("pautas").select("source_ref");
-      const haveRefs = new Set((haveP || []).map((r) => r.source_ref).filter(Boolean));
-      const freshP = seed.pautas.filter((r) => !haveRefs.has(r.source_ref));
-      for (let i = 0; i < freshP.length; i += 50) {
-        const { error } = await supabase.from("pautas").insert(freshP.slice(i, i + 50));
-        if (error) throw new Error("pautas: " + error.message);
-      }
-      lines.push(`Pautas: <strong>${freshP.length}</strong> novas · ${seed.pautas.length - freshP.length} já existiam`);
-      progress("Pautas gravadas. Boletim, leituras, stories e calendário…");
-      await insertMissing("bulletin_editions", seed.bulletin_editions, "Edições do boletim");
-      // itens do boletim: resolver edição e pauta pelos refs
-      const { data: eds } = await supabase.from("bulletin_editions").select("id,edition_date");
-      const edByDate = Object.fromEntries((eds || []).map((e) => [e.edition_date, e.id]));
-      const { data: ps } = await supabase.from("pautas").select("id,source_ref");
-      const pautaByRef = Object.fromEntries((ps || []).map((x) => [x.source_ref, x.id]));
-      const items = seed.bulletin_items.map(({ _edition_date, _pauta_ref, ...r }) => ({
-        ...r, edition_id: edByDate[_edition_date] || null,
-        pauta_id: _pauta_ref ? (pautaByRef[_pauta_ref] || null) : null,
-      }));
-      await insertMissing("bulletin_items", items, "Itens do boletim");
-      await insertMissing("readings", seed.readings, "Leituras");
-      await insertMissing("stories", seed.stories, "Stories");
-      await insertMissing("calendar_contents", seed.calendar_contents, "Conteúdos do calendário");
-      await audit("dados.importar", "seed", seed.gerado_em, { linhas: lines });
-      await loadAll();
-      importReportHtml = `<div class="card" style="margin-bottom:14px;border-color:var(--green)"><h2>✅ Painel atualizado com o estado do painel interno</h2>
-        ${lines.map((l) => `<p>${l}</p>`).join("")}
-        <p class="muted">Foto de ${esc(seed.gerado_em)}. Rodar de novo não duplica: o que já existe é reconhecido e pulado.</p></div>`;
-      toast("Dados importados.");
-      render();
-    } catch (e) {
-      importReportHtml = `<div class="card" style="margin-bottom:14px;border-color:var(--red)"><h2>⚠️ Importação interrompida</h2>
-        ${lines.map((l) => `<p>${l}</p>`).join("")}<p class="error">${esc(e.message)}</p>
-        <p class="muted">Use o botão vermelho “Atualizar com o painel interno” para tentar de novo: o que já entrou não duplica.</p></div>`;
-      const r = $("import-report"); if (r) r.innerHTML = importReportHtml;
-    }
-    importing = false;
-    const b2 = $("btn-import");
-    if (b2) { b2.disabled = false; b2.textContent = "⬇ Atualizar com o painel interno"; }
-  }
-
   // ---------- Calendário ----------
   function renderCalendario(m) {
     const y = calCursor.getFullYear(), mo = calCursor.getMonth();
@@ -1312,15 +1227,17 @@ async function main() {
         <div class="card" style="margin-top:14px">
           <div class="toolbar" style="margin:0"><h2 style="margin:0">${esc(ed.title)}${edNew ? ' <span class="pill cta">novo</span>' : ""}</h2>
             <span class="spacer"></span>
-            ${ed.pdf_url ? `<a class="btn primary" href="${esc(ed.pdf_url)}" target="_blank" rel="noopener">Baixar PDF</a>` : ""}</div>
+            ${ed.pdf_path ? `<a class="btn primary" id="pdf-download" href="#" target="_blank" rel="noopener">Baixar PDF</a>` : ""}
+            ${canEdit() ? `<label class="btn" for="pdf-upload">${ed.pdf_path ? "Trocar PDF" : "Enviar PDF desta edição"}</label>
+              <input type="file" id="pdf-upload" accept="application/pdf" class="hidden">` : ""}</div>
           ${ed.summary ? `<p class="muted">${esc(ed.summary)}</p>` : ""}
-          ${ed.pdf_url
-            ? `<iframe class="pdf-viewer" src="${esc(ed.pdf_url)}" title="PDF do boletim"></iframe>`
-            : `<div class="pdf-missing">📄 PDF desta edição ainda não migrado para o painel externo — os itens abaixo são o registro disponível aqui.</div>`}
+          ${ed.pdf_path
+            ? `<div id="pdf-slot"><div class="pdf-missing">📄 Abrindo o PDF da edição…</div></div>`
+            : `<div class="pdf-missing">📄 PDF desta edição ainda não enviado para o armazenamento privado do painel${canEdit() ? " — use “Enviar PDF desta edição” acima" : ""}. Os itens abaixo são o registro disponível aqui.</div>`}
           ${itemsOf(ed.id).length ? itemsOf(ed.id).map(itemHtml).join("")
             : '<p class="muted">Sem itens registrados nesta edição.</p>'}
         </div>`
-        : `<div class="card empty"><p>Nenhuma edição ainda.${me.role === "admin" ? " Use <strong>Atualizar com o painel interno</strong> na aba Hoje." : ""}</p></div>`}`
+        : `<div class="card empty"><p>Nenhuma edição ainda.</p></div>`}`
       : `
         ${canEdit() && ed ? `<div class="card" style="margin-bottom:14px"><h2>+ Item</h2>
           <form id="item-form" class="accform">
@@ -1337,6 +1254,44 @@ async function main() {
             : '<p class="muted">Sem itens.</p>'}</div>`).join("")}
       `}
       <div id="modal-root"></div>`;
+    // PDF da edição: bucket privado "boletins" no Supabase Storage.
+    // A URL é assinada na hora (1h) e só sai para quem está logado e
+    // autorizado (RLS) — nunca link público. Ver sql/boletins-pdf-storage.sql.
+    if (boletimView === "dia" && ed && ed.pdf_path) {
+      const slot = $("pdf-slot"), dl = $("pdf-download");
+      const showPdf = (url) => {
+        if (slot) slot.innerHTML = `<iframe class="pdf-viewer" src="${esc(url)}" title="PDF do boletim"></iframe>`;
+        if (dl) dl.href = url;
+      };
+      if (pdfSigned.editionId === ed.id && pdfSigned.url) showPdf(pdfSigned.url);
+      else supabase.storage.from("boletins").createSignedUrl(ed.pdf_path, 3600)
+        .then(({ data, error }) => {
+          if (error || !data) throw error || new Error("sem URL assinada");
+          pdfSigned = { editionId: ed.id, url: data.signedUrl };
+          showPdf(data.signedUrl);
+        })
+        .catch((e) => {
+          if (slot) slot.innerHTML = `<div class="pdf-missing">⚠️ Não consegui abrir o PDF desta edição (${esc(e.message || e)}). Se o armazenamento ainda não foi criado, o admin precisa rodar sql/boletins-pdf-storage.sql uma vez no Supabase.</div>`;
+        });
+    }
+    const pdfUp = $("pdf-upload");
+    if (pdfUp && ed) pdfUp.onchange = async () => {
+      const file = pdfUp.files && pdfUp.files[0];
+      if (!file) return;
+      if (file.type !== "application/pdf") return toast("Envie o arquivo em PDF.");
+      const path = `${String(ed.edition_date).slice(0,10)}.pdf`;
+      toast("Enviando o PDF para o armazenamento privado…");
+      const { error: upErr } = await supabase.storage.from("boletins")
+        .upload(path, file, { upsert: true, contentType: "application/pdf" });
+      if (upErr) return toast("Não enviou: " + upErr.message + " (o bucket privado já foi criado? sql/boletins-pdf-storage.sql)");
+      const { error } = await supabase.from("bulletin_editions")
+        .update({ pdf_path: path }).eq("id", ed.id);
+      if (error) return toast("PDF enviado, mas não ligou à edição: " + error.message);
+      await audit("boletim.pdf", "bulletin_editions", ed.id, { path });
+      pdfSigned = { editionId: null, url: null };
+      await loadAll(); render();
+      toast("PDF da edição no painel, atrás do login.");
+    };
     $("bv-dia").onclick = () => { boletimView = "dia"; render(); };
     $("bv-itens").onclick = () => { boletimView = "itens"; render(); };
     m.querySelectorAll("[data-ed]").forEach((b) => b.onclick = () => {
@@ -1601,7 +1556,7 @@ async function main() {
         ${cur.net_followers != null ? `<div class="card"><div class="muted">➕ Seguidores líquidos</div>
           <div class="stat" style="color:${cur.net_followers > 0 ? "var(--green)" : cur.net_followers < 0 ? "var(--red)" : "inherit"}">${cur.net_followers > 0 ? "+" : ""}${fmt(cur.net_followers)}</div>
           ${cur.net_followers !== 0 ? `<div class="deltabar"><span class="${cur.net_followers > 0 ? "pos" : "neg"}" style="width:${Math.min(100, Math.max(4, Math.abs(cur.net_followers)))}%"></span></div>` : ""}</div>` : ""}
-      </div>` : `<div class="card empty"><p>Sem leituras ainda.${me.role === "admin" ? " Use <strong>Atualizar com o painel interno</strong> na aba Hoje." : ""}</p></div>`}
+      </div>` : `<div class="card empty"><p>Sem leituras ainda.</p></div>`}
       ${canEdit() ? `<div class="card" style="margin-top:14px"><h2>+ Registrar leitura</h2>
         <form id="reading-form" class="reading-form">
           ${[["network","Rede","select"],["period_start","Início","date"],["period_end","Fim","date"],
