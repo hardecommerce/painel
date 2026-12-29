@@ -436,7 +436,8 @@ async function main() {
   const canEdit = () => me.role === "editor" || me.role === "admin";
 
   // ---------- abas ----------
-  // ctx entregue a js/agencia.js e js/agentes.js (criados à parte):
+  // ctx entregue à Agência transplantada (js/agencia-interna.js,
+  // compilada da tela interna) e a js/agentes.js:
   // window.HardAgencia.mount(el, ctx) / window.HardAgentes.mount(el, ctx).
   // O botão "Painel" da agência navega para Hoje via ctx.onNavigate("hoje").
   function panelCtx() {
