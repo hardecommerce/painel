@@ -74,6 +74,7 @@ async function main() {
   let lastUpdate=null;
   let pautasView="fluxo"; // fluxo | descartados
   let mode = "agencia"; // dois modos: agencia (abre nela) | painel
+  let extMounted = null; // módulo externo já montado (não remontar) — declarado antes do render inicial
   let centralFilter = "todas", flowSearch = "", highlightPauta = null;
   let boletimView = "dia"; // dia | itens
 
@@ -452,7 +453,6 @@ async function main() {
         renderTabs(); render();
       } };
   }
-  let extMounted = null; // módulo externo já montado (não remontar)
   function renderExternal(m, globalName, label) {
     const existing = $("ext-mount");
     const mod0 = window[globalName];
