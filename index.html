@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel de Pautas Hard</title>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=20261229-1356">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css?v=20261229-1356">
+<link rel="stylesheet" href="css/agencia.css?v=20261229-1356">
+<link rel="stylesheet" href="css/agentes.css?v=20261229-1356">
+</head>
+<body>
+
+<!-- ===== estados de acesso ===== -->
+<section id="screen-loading" class="screen center">
+  <img class="logo-img" src="assets/logo-hard.svg?v=20261229-1356" alt="Hard Ecommerce">
+  <p class="muted">Carregando…</p>
+</section>
+
+<section id="screen-config" class="screen center hidden">
+  <img class="logo-img" src="assets/logo-hard.svg?v=20261229-1356" alt="Hard Ecommerce">
+  <div class="card narrow">
+    <h1>Configuração pendente</h1>
+    <p>O painel externo ainda não foi ligado ao Supabase. Preencha
+       <code>js/config.js?v=20261229-1356</code> seguindo o <code>README.md</code> e recarregue.</p>
+  </div>
+</section>
+
+<section id="screen-login" class="screen center hidden">
+  <img class="logo-img" src="assets/logo-hard.svg?v=20261229-1356" alt="Hard Ecommerce">
+  <div class="card narrow">
+    <h1>Painel de Pautas</h1>
+    <p class="muted">Acesso da equipe Hard. Entre com sua conta Google autorizada.</p>
+    <button id="btn-login" class="btn primary big">Entrar com Google</button>
+    <p id="login-error" class="error hidden"></p>
+  </div>
+</section>
+
+<section id="screen-denied" class="screen center hidden">
+  <img class="logo-img" src="assets/logo-hard.svg?v=20261229-1356" alt="Hard Ecommerce">
+  <div class="card narrow">
+    <h1>Acesso não autorizado</h1>
+    <p>A conta <strong id="denied-email"></strong> ainda não tem acesso ao painel.</p>
+    <p id="denied-msg" class="muted">Registrando sua solicitação…</p>
+    <button id="btn-denied-logout" class="btn">Sair e trocar de conta</button>
+  </div>
+</section>
+
+<!-- ===== painel ===== -->
+<div id="app" class="hidden">
+  <header class="topbar" id="topbar">
+    <img class="logo-img small" src="assets/logo-hard.svg?v=20261229-1356" alt="Hard Ecommerce">
+    <span class="spacer"></span>
+    <button id="btn-mode-agencia" class="btn" title="Voltar para a Agência">Agência</button>
+    <button id="btn-bell" class="btn bell" title="Avisos: urgentes e solicitações">Sino ligado<span id="bell-count" class="tabcount hidden"></span></button>
+    <button id="btn-refresh-all" class="btn" title="Atualizar dados">↻ Atualizar agora</button>
+    <button id="btn-new-pauta" class="btn primary" title="Criar pauta na Central">+ Nova pauta</button>
+    <div class="userbox">
+      <span id="user-name"></span>
+      <span id="user-role" class="badge"></span>
+      <button id="btn-logout" class="btn ghost">Sair</button>
+    </div>
+    <nav id="tabs" class="tabs"></nav>
+  </header>
+  <main id="main"></main>
+</div>
+
+<script src="js/config.js?v=20261229-1356"></script>
+<script src="js/vendor/three.min.js?v=20261229-1356"></script>
+<script src="js/agencia.js?v=20261229-1356"></script>
+<script src="js/agentes.js?v=20261229-1356"></script>
+<script type="module" src="js/app.js?v=20261229-1356"></script>
+</body>
+</html>

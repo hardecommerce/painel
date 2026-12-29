@@ -1,0 +1,85 @@
+/* Aba Agentes — crachás voxel + conselho. Prefixo .ha- p/ não colidir
+   com styles.css. Preto/vermelho #DA0C18/branco, liquid glass, enxuto. */
+.ha-wrap{display:flex;flex-direction:column;gap:14px}
+.ha-aviso{font-size:13px;color:var(--muted,#b3afa8);border:1px solid rgba(218,12,24,.45);
+  background:rgba(218,12,24,.10);border-radius:999px;padding:6px 12px;font-weight:700}
+
+/* ---------- crachás ---------- */
+.ha-crachas{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+@media(max-width:1100px){.ha-crachas{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){.ha-crachas{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ha-cracha{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;
+  text-align:center;cursor:pointer;color:var(--text,#f7f5f1);font-family:inherit;
+  background:linear-gradient(165deg,rgba(255,255,255,.10),rgba(255,255,255,.035) 55%,rgba(255,255,255,.02));
+  border:1px solid rgba(255,255,255,.14);border-radius:20px;padding:14px 12px 12px;
+  backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 22px 44px rgba(0,0,0,.5);
+  transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;overflow:hidden}
+.ha-cracha::before{content:"";position:absolute;inset:0 0 auto 0;height:5px;
+  background:linear-gradient(90deg,var(--ha-cor),var(--ha-cor2))}
+.ha-cracha::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(115deg,rgba(255,255,255,.13) 0%,rgba(255,255,255,.03) 32%,transparent 55%)}
+.ha-cracha:hover{transform:scale(1.015);border-color:rgba(255,255,255,.30)}
+.ha-cracha.sel{border-color:#fff;
+  box-shadow:0 0 0 2px #fff,inset 0 1px 0 rgba(255,255,255,.25),0 22px 44px rgba(0,0,0,.55)}
+.ha-cracha:focus-visible{outline:2px solid var(--ha-cor);outline-offset:2px}
+.ha-cracha-topo{display:flex;justify-content:space-between;align-items:center;width:100%}
+.ha-logo{font-weight:900;letter-spacing:.14em;font-size:12px;color:#fff}
+.ha-logo::first-letter{color:#DA0C18}
+.ha-codigo{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;
+  color:var(--muted,#b3afa8);letter-spacing:.06em}
+.ha-foto{margin:8px 0 4px;border-radius:16px;overflow:hidden;line-height:0;
+  border:1px solid rgba(255,255,255,.18);box-shadow:0 10px 26px rgba(0,0,0,.45)}
+.ha-voxel{display:block;image-rendering:pixelated}
+.ha-cargo{font-weight:900;font-size:16px;line-height:1.15}
+.ha-setor{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;
+  color:#0a0a0c;background:var(--ha-cor);border-radius:999px;padding:2px 10px;margin-top:3px}
+.ha-funcao{font-size:12.5px;color:var(--muted,#b3afa8);line-height:1.35;min-height:34px;margin-top:5px}
+.ha-cracha-pe{display:flex;align-items:center;gap:9px;margin-top:8px;width:100%;
+  border-top:1px dashed rgba(255,255,255,.18);padding-top:10px}
+.ha-qr{width:42px;height:42px;flex:none;border-radius:6px}
+.ha-pe-txt{font-size:10.5px;color:var(--muted,#b3afa8);text-align:left;line-height:1.35}
+
+/* ---------- conselho ---------- */
+.ha-conselho{padding:20px}
+.ha-controles{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.ha-controles label{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;flex:1;min-width:260px}
+.ha-select{flex:1;min-width:0;max-width:520px}
+.ha-pergunta{flex:2;min-width:220px}
+.ha-sintese{display:flex;gap:14px;justify-content:space-between;flex-wrap:wrap;
+  border:1px solid rgba(218,12,24,.45);background:rgba(218,12,24,.08);
+  border-radius:16px;padding:14px 16px;margin-bottom:14px;line-height:1.45}
+.ha-divergencia{color:var(--muted,#b3afa8);font-size:13.5px;margin:4px 0}
+.ha-atalhos{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
+.ha-respostas{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.ha-resposta{background:linear-gradient(165deg,rgba(255,255,255,.08),rgba(255,255,255,.03));
+  border:1px solid rgba(255,255,255,.14);border-top:4px solid var(--ha-cor);
+  border-radius:16px;padding:14px 16px;transition:border-color .18s ease,box-shadow .18s ease}
+.ha-resposta.sel{border-color:var(--ha-cor);box-shadow:0 0 0 2px var(--ha-cor),0 18px 40px rgba(0,0,0,.5)}
+.ha-resposta header{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.ha-resposta header .ha-voxel{border-radius:10px;border:1px solid rgba(255,255,255,.16)}
+.ha-resposta header>div{flex:1;min-width:0}
+.ha-resp-setor{font-size:12px;color:var(--muted,#b3afa8)}
+.ha-posicao{font-size:11.5px;font-weight:900;text-transform:uppercase;letter-spacing:.06em;
+  border-radius:999px;padding:3px 11px;flex:none}
+.ha-posicao.favor{background:rgba(62,207,142,.16);color:#3ecf8e;border:1px solid rgba(62,207,142,.5)}
+.ha-posicao.ajustar{background:rgba(232,179,75,.14);color:#e8b34b;border:1px solid rgba(232,179,75,.5)}
+.ha-posicao.contra{background:#DA0C18;color:#fff;border:1px solid #DA0C18}
+.ha-resposta p{margin:0 0 8px;font-size:14px;line-height:1.45}
+.ha-evidencias{margin:0;padding-left:18px;color:var(--muted,#b3afa8);font-size:13px;line-height:1.5}
+.ha-limites{color:var(--muted,#b3afa8);font-size:12.5px;line-height:1.5;margin:14px 0 0}
+@media(hover:none){.ha-cracha:hover{transform:none}}
+@media(prefers-reduced-motion:reduce){.ha-cracha,.ha-resposta{transition:none}.ha-cracha:hover{transform:none}}
+
+/* Espelho interno: furo do crachá, selo de posição, síntese anel vermelho */
+.ha-furo{width:44px;height:9px;border-radius:99px;background:rgba(0,0,0,.55);
+  border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 2px 4px rgba(0,0,0,.7);margin-bottom:2px}
+.ha-selo-posicao{font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.06em;
+  border-radius:999px;padding:2px 10px;margin-top:2px}
+.ha-selo-posicao.favor{background:rgba(62,207,142,.16);color:#3ecf8e;border:1px solid rgba(62,207,142,.5)}
+.ha-selo-posicao.ajustar{background:rgba(232,179,75,.14);color:#e8b34b;border:1px solid rgba(232,179,75,.5)}
+.ha-selo-posicao.contra{background:#DA0C18;color:#fff;border:1px solid #DA0C18}
+.ha-sintese{box-shadow:0 0 0 2px #DA0C18,0 18px 40px rgba(0,0,0,.45)}
+.ha-rodape{color:var(--muted,#b3afa8);font-size:13px;text-align:center;margin:14px 0 0}
+.ha-pergunta-label{flex:2;min-width:220px}
+@media(max-width:640px){.ha-crachas{grid-template-columns:repeat(2,minmax(0,1fr))}}
