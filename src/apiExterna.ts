@@ -207,12 +207,47 @@ async function selectOptional(table: string, order?: [string, boolean], limit?: 
   try { return await selectAll(table, order, limit); } catch { return []; }
 }
 const SQL_V4 = "sql/v4-virais-conselho.sql";
+const SQL_V41 = "sql/v4.1-concorrentes.sql";
 const missingTable = (error: any) =>
   /does not exist|not find the table|schema cache/i.test(String(error?.message || ""));
 
+
+/* Dedupe viral/concorrente igual ao interno (correção 30/12/2026):
+   link normalizado OU perfil+data+núcleo do título (sufixo ignorado). */
+function normalizeLink(raw: unknown): string {
+  const trimmed = str(raw).trim();
+  if (!trimmed) return "";
+  try {
+    const url = new URL(trimmed);
+    const drop = /^(utm_|igsh|_t$|_r$|si$|feature$|fbclid$|gclid$|ref$|source$)/i;
+    const params: [string, string][] = [];
+    url.searchParams.forEach((value, key) => { params.push([key, value]); });
+    const kept = params.filter(([k]) => !drop.test(k)).sort(([a], [b]) => a.localeCompare(b));
+    const query = kept.length > 0 ? `?${new URLSearchParams(kept).toString()}` : "";
+    return `${url.hostname.replace(/^www\./, "").toLowerCase()}${url.pathname.replace(/\/+$/, "")}${query}`;
+  } catch { return trimmed.toLowerCase().replace(/\/+$/, ""); }
+}
+const normalizeProfile = (raw: unknown): string =>
+  str(raw).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/^@/, "").replace(/[^a-z0-9]/g, "");
+function titleCore(raw: unknown): string {
+  const head = str(raw).split(/\s+[—–|]\s+|\s+-\s+|\(/)[0] ?? "";
+  return head.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[\d.,]+\s*(mil|k|mi|m)?\s*(views|visualizacoes|visualizações)?\s*$/g, "")
+    .replace(/[^a-z0-9]+/g, " ").trim();
+}
+function sameTitleCore(a: unknown, b: unknown): boolean {
+  const ca = titleCore(a), cb = titleCore(b);
+  if (!ca || !cb) return false;
+  if (ca === cb || ca.includes(cb) || cb.includes(ca)) return true;
+  const ta = new Set(ca.split(" ").filter((w) => w.length > 2));
+  const tb = new Set(cb.split(" ").filter((w) => w.length > 2));
+  if (!ta.size || !tb.size) return false;
+  return [...ta].filter((w) => tb.has(w)).length / Math.min(ta.size, tb.size) >= 0.8;
+}
+
 /* ---------- leitura ---------- */
 async function getDashboard(): Promise<Rec> {
-  const [pautas, editions, items, readings, stories, calendar, refresh, virals, council] =
+  const [pautas, editions, items, readings, stories, calendar, refresh, virals, council, competitors] =
     await Promise.all([
       selectAll("pautas", ["created_at", true]),
       selectAll("bulletin_editions", ["edition_date", false]),
@@ -223,6 +258,7 @@ async function getDashboard(): Promise<Rec> {
       selectOptional("refresh_log", ["created_at", false], 8),
       selectOptional("viral_posts", ["post_date", false], 60),
       selectOptional("council_history", ["created_at", false], 60),
+      selectOptional("competitor_posts", ["post_date", false], 80),
     ]);
   motorCtx = {
     pautas, readings, bulletinEditions: editions, bulletinItems: items,
@@ -339,6 +375,22 @@ async function getDashboard(): Promise<Rec> {
       source: str(row.source),
       status: ["novo", "pauta", "descartado"].includes(str(row.status)) ? str(row.status) : "novo",
       pautaId: num(row.pauta_id),
+    })),
+    competitorPosts: competitors.map((row) => ({
+      id: num(row.id) ?? 0,
+      competitor: str(row.competitor),
+      accountKind: ["empresa", "fundador", "collab"].includes(str(row.account_kind)) ? str(row.account_kind) : "empresa",
+      handle: str(row.handle),
+      network: str(row.network, "Instagram"),
+      format: str(row.format),
+      title: str(row.title),
+      views: num(row.views), likes: num(row.likes), comments: num(row.comments),
+      shares: num(row.shares), saves: num(row.saves),
+      linkUrl: str(row.link_url),
+      postDate: dateOnly(row.post_date) ?? "",
+      readDate: dateOnly(row.read_date) ?? "",
+      source: str(row.source),
+      status: str(row.status) === "descartado" ? "descartado" : "novo",
     })),
   };
 }
@@ -514,10 +566,16 @@ function viralRow(a: Rec): Rec {
 }
 async function createViralPost(a: Rec) {
   guardWrite();
-  let q = sb().from("viral_posts").select("*");
-  q = a.linkUrl ? q.eq("link_url", a.linkUrl) : q.eq("title", a.title).eq("post_date", a.postDate);
-  const { data: existing, error: readErr } = await q.maybeSingle();
+  const { data: rows, error: readErr } = await sb().from("viral_posts").select("*").limit(200);
   if (readErr && missingTable(readErr)) throw new Error(`O box Viralizou ontem ainda não tem tabela no externo — o admin precisa rodar ${SQL_V4} uma vez no Supabase.`);
+  const link = normalizeLink(a.linkUrl);
+  const profile = normalizeProfile(a.author);
+  const existing = (rows || []).find((row: Rec) => {
+    if (link && normalizeLink(row.link_url) === link) return true;
+    if (dateOnly(row.post_date) !== a.postDate || !sameTitleCore(row.title, a.title)) return false;
+    const rp = normalizeProfile(row.author);
+    return !profile || !rp || profile === rp;
+  });
   if (existing) {
     if (existing.status !== "descartado") {
       const row = viralRow(a);
@@ -563,6 +621,54 @@ async function dismissViralPost({ id }: Rec) {
   guardWrite();
   const { error } = await sb().from("viral_posts").update({ status: "descartado" }).eq("id", id);
   if (error) fail(error, "Não descartou o viral");
+  return { ok: true };
+}
+
+
+/* ---------- concorrentes hoje ---------- */
+function competitorRow(a: Rec): Rec {
+  return {
+    competitor: str(a.competitor),
+    account_kind: ["empresa", "fundador", "collab"].includes(str(a.accountKind)) ? str(a.accountKind) : "empresa",
+    handle: str(a.handle), network: str(a.network, "Instagram"), format: str(a.format),
+    title: str(a.title), views: num(a.views), likes: num(a.likes), comments: num(a.comments),
+    shares: num(a.shares), saves: num(a.saves), link_url: str(a.linkUrl),
+    post_date: a.postDate, read_date: a.readDate, source: str(a.source),
+  };
+}
+async function createCompetitorPost(a: Rec) {
+  guardWrite();
+  const { data: rows, error: readErr } = await sb().from("competitor_posts").select("*").limit(300);
+  if (readErr && missingTable(readErr)) throw new Error(`O box Concorrentes hoje ainda não tem tabela no externo — o admin precisa rodar ${SQL_V41} uma vez no Supabase.`);
+  if (readErr) fail(readErr, "Não consegui ler os concorrentes");
+  const link = normalizeLink(a.linkUrl);
+  const profile = normalizeProfile(a.handle);
+  const existing = (rows || []).find((row: Rec) => {
+    if (link && normalizeLink(row.link_url) === link) return true;
+    if (dateOnly(row.post_date) !== a.postDate || !sameTitleCore(row.title, a.title)) return false;
+    if (normalizeProfile(row.competitor) !== normalizeProfile(a.competitor)) return false;
+    const rp = normalizeProfile(row.handle);
+    return !profile || !rp || profile === rp;
+  });
+  if (existing) {
+    if (existing.status !== "descartado") {
+      const row = competitorRow(a);
+      row.title = existing.title;
+      row.link_url = str(a.linkUrl) || existing.link_url;
+      for (const k of ["views", "likes", "comments", "shares", "saves"]) row[k] = num(a[k]) ?? existing[k];
+      const { error } = await sb().from("competitor_posts").update(row).eq("id", existing.id);
+      if (error) fail(error, "Não atualizou o post do concorrente");
+    }
+    return { id: existing.id, created: false };
+  }
+  const { data, error } = await sb().from("competitor_posts").insert(competitorRow(a)).select("id").single();
+  if (error) fail(error, "Não registrou o post do concorrente");
+  return { id: data.id, created: true };
+}
+async function dismissCompetitorPost({ id }: Rec) {
+  guardWrite();
+  const { error } = await sb().from("competitor_posts").update({ status: "descartado" }).eq("id", id);
+  if (error) fail(error, "Não descartou o post do concorrente");
   return { ok: true };
 }
 
@@ -677,6 +783,7 @@ async function startCreativeChat() {
 export const api = {
   getDashboard, createPauta, updatePauta, movePauta, schedulePauta, deletePauta,
   recordPostSnapshot, createViralPost, viralToPauta, dismissViralPost,
+  createCompetitorPost, dismissCompetitorPost,
   createReading, deleteReading, bulletinToPauta,
   consultAgents, deleteCouncilHistory, refreshPanel, startCreativeChat,
 };
