@@ -4,31 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Painel de Pautas Hard</title>
-<link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=20261229-1600">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=20261230-1600">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=20261229-1600">
-<link rel="stylesheet" href="css/interno.css?v=20261229-1600">
+<link rel="stylesheet" href="css/styles.css?v=20261230-1600">
+<link rel="stylesheet" href="css/interno.css?v=20261230-1600">
 </head>
 <body>
 
 <!-- ===== estados de acesso ===== -->
 <section id="screen-loading" class="screen center">
-  <img class="logo-img" src="assets/logo-hard.svg?v=20261229-1600" alt="Hard Ecommerce">
+  <img class="logo-img" src="assets/logo-hard.svg?v=20261230-1600" alt="Hard Ecommerce">
   <p class="muted">Carregando…</p>
 </section>
 
 <section id="screen-config" class="screen center hidden">
-  <img class="logo-img" src="assets/logo-hard.svg?v=20261229-1600" alt="Hard Ecommerce">
+  <img class="logo-img" src="assets/logo-hard.svg?v=20261230-1600" alt="Hard Ecommerce">
   <div class="card narrow">
     <h1>Configuração pendente</h1>
     <p>O painel externo ainda não foi ligado ao Supabase. Preencha
-       <code>js/config.js?v=20261229-1600</code> seguindo o <code>README.md</code> e recarregue.</p>
+       <code>js/config.js</code> seguindo o <code>README.md</code> e recarregue.</p>
   </div>
 </section>
 
 <section id="screen-login" class="screen center hidden">
-  <img class="logo-img" src="assets/logo-hard.svg?v=20261229-1600" alt="Hard Ecommerce">
+  <img class="logo-img" src="assets/logo-hard.svg?v=20261230-1600" alt="Hard Ecommerce">
   <div class="card narrow">
     <h1>Painel de Pautas</h1>
     <p class="muted">Acesso da equipe Hard. Entre com sua conta Google autorizada.</p>
@@ -38,7 +38,7 @@
 </section>
 
 <section id="screen-denied" class="screen center hidden">
-  <img class="logo-img" src="assets/logo-hard.svg?v=20261229-1600" alt="Hard Ecommerce">
+  <img class="logo-img" src="assets/logo-hard.svg?v=20261230-1600" alt="Hard Ecommerce">
   <div class="card narrow">
     <h1>Acesso não autorizado</h1>
     <p>A conta <strong id="denied-email"></strong> ainda não tem acesso ao painel.</p>
@@ -47,31 +47,27 @@
   </div>
 </section>
 
-<!-- ===== painel ===== -->
+<!-- ===== painel: o interno transplantado exatamente (js/interno.js,
+     compilado do App.tsx real — Agência abrindo no login e todas as
+     abas). O chip e os overlays são o que é só do externo: usuário,
+     Acessos (admin) e envio do PDF do boletim. ===== -->
 <div id="app" class="hidden">
-  <header class="topbar" id="topbar">
-    <img class="logo-img small" src="assets/logo-hard.svg?v=20261229-1600" alt="Hard Ecommerce">
-    <span class="spacer"></span>
-    <button id="btn-mode-agencia" class="btn" title="Voltar para a Agência">Agência</button>
-    <button id="btn-bell" class="btn bell" title="Avisos: urgentes e solicitações">Sino ligado<span id="bell-count" class="tabcount hidden"></span></button>
-    <button id="btn-refresh-all" class="btn" title="Atualizar dados">↻ Atualizar agora</button>
-    <button id="btn-new-pauta" class="btn primary" title="Criar pauta na Central">+ Nova pauta</button>
-    <div class="userbox">
-      <span id="user-name"></span>
-      <span id="user-role" class="badge"></span>
-      <button id="btn-logout" class="btn ghost">Sair</button>
-    </div>
-    <nav id="tabs" class="tabs"></nav>
-  </header>
-  <main id="main"></main>
+  <div id="painel-root"></div>
+  <div id="user-chip" aria-label="Sua conta no painel externo">
+    <span id="user-chip-name"></span>
+    <span id="user-chip-role" class="badge"></span>
+    <button id="btn-pdf" class="btn ghost hidden" title="Enviar ou trocar o PDF do boletim">PDF</button>
+    <button id="btn-acessos" class="btn ghost hidden" title="Gerenciar acessos da equipe">Acessos<span id="acessos-badge" class="tabcount hidden"></span></button>
+    <button id="btn-logout" class="btn ghost">Sair</button>
+  </div>
+  <div id="overlay" class="hidden" role="dialog" aria-modal="true"></div>
 </div>
 
-<script src="js/config.js?v=20261229-1600"></script>
-<!-- Agência + Agentes: bundle compilado das telas internas
-     (AgenciaScreen.tsx + AgentesScreen.tsx), ver build-agencia.mjs.
-     agentes-motor.js é só o motor local do conselho. -->
-<script src="js/agentes-motor.js?v=20261229-1600"></script>
-<script src="js/interno.js?v=20261229-1600"></script>
-<script type="module" src="js/app.js?v=20261229-1600"></script>
+<script src="js/config.js?v=20261230-1600"></script>
+<!-- Motor local do conselho (aba Agentes) + painel interno inteiro
+     compilado da fonte única, ver build-painel.mjs. -->
+<script src="js/agentes-motor.js?v=20261230-1600"></script>
+<script type="module" src="js/interno.js?v=20261230-1600"></script>
+<script type="module" src="js/app.js?v=20261230-1600"></script>
 </body>
 </html>
